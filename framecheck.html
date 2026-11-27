@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="description" content="Private, browser-based FiveM gameplay clip review with visual motion analysis and a synchronized evidence timeline.">
+  <title>Framecheck — FiveM Clip Review</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d12;
+      --panel: #11141b;
+      --panel-raised: #151923;
+      --line: #252a35;
+      --muted: #858c9d;
+      --text: #edf0f7;
+      --lime: #c8f169;
+      --cyan: #66d9e8;
+      --amber: #ffbd69;
+      --red: #ff7185;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 75% -20%, rgba(86, 109, 133, .13), transparent 42%),
+        var(--bg);
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .shell { max-width: 1512px; margin: auto; padding: 0 34px 44px; }
+    header {
+      height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 720; letter-spacing: -.035em; }
+    .brand-mark {
+      width: 31px; height: 31px; display: grid; place-items: center; color: var(--lime);
+      border: 1px solid rgba(200,241,105,.42); border-radius: 9px;
+      background: rgba(200,241,105,.08); font-family: var(--mono); font-size: 15px;
+    }
+    .brand small { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; }
+    .header-right { display: flex; align-items: center; gap: 17px; color: var(--muted); font-size: 12px; }
+    .privacy { display:flex; align-items:center; gap:8px; }
+    .privacy i, .live-dot { width:7px; height:7px; border-radius:50%; background:var(--lime); box-shadow:0 0 12px rgba(200,241,105,.46); }
+    .kbd { padding: 4px 7px; border: 1px solid var(--line); border-radius: 5px; font-family: var(--mono); font-size: 10px; }
+    .intro { display:flex; justify-content:space-between; align-items:flex-end; padding: 27px 0 20px; }
+    .eyebrow { color: var(--lime); font-family:var(--mono); font-size:10px; letter-spacing:.14em; text-transform:uppercase; }
+    h1 { margin:8px 0 5px; font-size: clamp(24px, 3vw, 33px); line-height:1.13; letter-spacing:-.05em; }
+    .intro p { margin:0; color:var(--muted); font-size:13px; }
+    .session { color:var(--muted); font-family:var(--mono); font-size:10px; text-align:right; line-height:1.8; }
+    .dashboard { display:grid; grid-template-columns:minmax(0, 1fr) 330px; gap:16px; align-items:start; }
+    .main-column, .side-column { display:grid; gap:16px; min-width:0; }
+    .card { border:1px solid var(--line); border-radius:12px; background:linear-gradient(145deg, rgba(20,23,31,.98), rgba(15,18,24,.98)); overflow:hidden; }
+    .card-head { min-height:54px; padding:0 17px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid rgba(255,255,255,.055); }
+    .card-title { display:flex; align-items:center; gap:9px; font-size:12px; font-weight:650; letter-spacing:.01em; }
+    .tag { padding:4px 7px; color:var(--muted); border:1px solid var(--line); border-radius:5px; font-family:var(--mono); font-size:9px; letter-spacing:.06em; text-transform:uppercase; }
+    .head-actions { display:flex; align-items:center; gap:8px; }
+    .icon-button, .small-button {
+      min-height:30px; padding:0 10px; color:#b8bfcc; background:#171b24; border:1px solid #2a303d;
+      border-radius:6px; cursor:pointer; font-size:11px; transition:.18s ease;
+    }
+    .icon-button:hover, .small-button:hover { border-color:#586274; color:#fff; }
+    .icon-button:disabled { cursor:not-allowed; opacity:.42; }
+    .viewer {
+      position:relative; display:grid; place-items:center; min-height:330px; aspect-ratio:16/8.4;
+      background:#080a0e; overflow:hidden;
+    }
+    .viewer video { display:none; width:100%; height:100%; max-height:560px; object-fit:contain; background:#080a0e; }
+    .viewer.has-video video { display:block; }
+    .empty-state {
+      position:absolute; inset:0; display:grid; place-content:center; justify-items:center; text-align:center;
+      background:radial-gradient(ellipse, rgba(55,67,77,.18), transparent 60%);
+    }
+    .viewer.has-video .empty-state { display:none; }
+    .upload-symbol { width:50px; height:50px; margin-bottom:14px; display:grid; place-items:center; border:1px solid #343b48; border-radius:14px; color:var(--lime); background:#141820; font-size:23px; }
+    .empty-state strong { font-size:14px; font-weight:630; }
+    .empty-state span { margin-top:6px; color:var(--muted); font-size:11px; }
+    .drop-zone { margin-top:17px; display:flex; gap:8px; align-items:center; }
+    .primary {
+      min-height:34px; padding:0 13px; border:1px solid #d5f78f; border-radius:6px; color:#14190c;
+      background:var(--lime); cursor:pointer; font-size:11px; font-weight:700; transition:.18s ease;
+    }
+    .primary:hover { background:#daf99a; transform:translateY(-1px); }
+    .secondary {
+      min-height:34px; padding:0 12px; border:1px solid #353b48; border-radius:6px;
+      color:#d5d9e2; background:#171b24; cursor:pointer; font-size:11px;
+    }
+    .secondary:hover { border-color:#596273; }
+    .scan-overlay { position:absolute; inset:0; pointer-events:none; display:none; overflow:hidden; }
+    .viewer.has-video .scan-overlay.active { display:block; }
+    .scan-overlay::before {
+      content:""; position:absolute; left:0; right:0; top:var(--scan-y, 45%);
+      height:1px; background:rgba(102,217,232,.88); box-shadow:0 0 11px 2px rgba(102,217,232,.35);
+    }
+    .scan-overlay::after {
+      content:""; position:absolute; inset:0;
+      background:linear-gradient(90deg, transparent 49.9%, rgba(102,217,232,.12) 50%, transparent 50.1%),
+        linear-gradient(0deg, transparent 49.9%, rgba(102,217,232,.12) 50%, transparent 50.1%);
+      opacity:.8;
+    }
+    .scan-label { position:absolute; top:12px; left:13px; z-index:1; padding:5px 8px; color:var(--cyan); border:1px solid rgba(102,217,232,.35); border-radius:4px; background:rgba(7,11,15,.8); font:10px var(--mono); }
+    .scan-corner { position:absolute; z-index:1; width:24px; height:24px; border-color:rgba(102,217,232,.8); border-style:solid; }
+    .scan-corner.tl { top:15%; left:15%; border-width:1px 0 0 1px; }
+    .scan-corner.tr { top:15%; right:15%; border-width:1px 1px 0 0; }
+    .scan-corner.bl { bottom:15%; left:15%; border-width:0 0 1px 1px; }
+    .scan-corner.br { bottom:15%; right:15%; border-width:0 1px 1px 0; }
+    .viewer-foot { height:39px; padding:0 14px; display:flex; align-items:center; justify-content:space-between; color:var(--muted); font:10px var(--mono); border-top:1px solid rgba(255,255,255,.055); }
+    .foot-left, .foot-right { display:flex; align-items:center; gap:14px; }
+    .status-inline { display:flex; gap:7px; align-items:center; }
+    .status-inline .live-dot { width:6px; height:6px; }
+    .transport { padding:13px 15px 14px; }
+    .seek-row { display:flex; align-items:center; gap:11px; color:#aab1bf; font:10px var(--mono); }
+    input[type="range"] { accent-color:var(--lime); cursor:pointer; }
+    #seek { width:100%; height:3px; margin:0; }
+    .transport-controls { display:flex; align-items:center; justify-content:space-between; margin-top:13px; }
+    .play-controls { display:flex; align-items:center; gap:8px; }
+    .play-btn { width:32px; height:30px; padding:0; color:var(--lime); font-size:14px; }
+    .speed-select { min-height:29px; padding:0 7px; color:#aab1bf; background:#171b24; border:1px solid #2a303d; border-radius:5px; font:10px var(--mono); }
+    .timeline-card { padding:15px 16px 13px; }
+    .timeline-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; }
+    .timeline-top strong { font-size:12px; }
+    .timeline-top span { color:var(--muted); font:10px var(--mono); }
+    .timeline {
+      position:relative; height:48px; margin:0 4px 4px; border:1px solid #282e39; border-radius:5px;
+      background:repeating-linear-gradient(90deg,#11151c 0,#11151c calc(10% - 1px),#262b35 calc(10% - 1px),#262b35 10%);
+    }
+    .timeline::after { content:""; position:absolute; top:0; bottom:0; left:var(--playhead,0%); width:1px; background:var(--lime); box-shadow:0 0 7px rgba(200,241,105,.65); }
+    .event-marker { position:absolute; top:0; bottom:0; width:2px; background:var(--amber); opacity:.85; cursor:pointer; }
+    .event-marker.high { background:var(--red); }
+    .event-marker:hover { width:4px; opacity:1; }
+    .timeline-empty { position:absolute; inset:0; display:grid; place-items:center; color:#697182; font-size:10px; }
+    .time-labels { display:flex; justify-content:space-between; margin-top:7px; color:#778091; font:9px var(--mono); }
+    .side-card { padding:15px; }
+    .side-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:13px; }
+    .side-heading strong { font-size:12px; }
+    .side-heading span { color:var(--muted); font:9px var(--mono); }
+    .score-panel { position:relative; display:flex; align-items:center; gap:16px; padding:15px 13px; border:1px solid #2a303b; border-radius:9px; background:linear-gradient(110deg,rgba(200,241,105,.06),rgba(17,21,28,.2)); }
+    .score-ring { --score:0deg; position:relative; flex:none; width:66px; height:66px; display:grid; place-items:center; border-radius:50%; background:conic-gradient(var(--lime) var(--score), #282e38 0); }
+    .score-ring::before { content:""; position:absolute; inset:5px; border-radius:50%; background:#151922; }
+    .score-value { position:relative; z-index:1; font:650 17px var(--mono); }
+    .score-label { position:absolute; bottom:11px; z-index:1; color:#8f98a9; font:7px var(--mono); letter-spacing:.08em; }
+    .score-copy strong { display:block; margin-bottom:5px; font-size:12px; }
+    .score-copy span { color:var(--muted); font-size:10px; line-height:1.5; }
+    .meter-list { display:grid; gap:13px; margin-top:17px; }
+    .meter-head { display:flex; justify-content:space-between; margin-bottom:6px; color:#b9bfcb; font-size:10px; }
+    .meter-head span:last-child { color:#858d9d; font:10px var(--mono); }
+    .meter { height:4px; border-radius:4px; background:#262b35; overflow:hidden; }
+    .meter i { display:block; height:100%; width:0%; border-radius:inherit; background:var(--cyan); transition:width .5s ease; }
+    .meter i.warn { background:var(--amber); }
+    .signal-list { display:grid; }
+    .signal-row { min-height:53px; display:grid; grid-template-columns:27px 1fr auto; gap:9px; align-items:center; border-top:1px solid rgba(255,255,255,.055); }
+    .signal-row:first-child { border-top:0; }
+    .signal-icon { width:25px; height:25px; display:grid; place-items:center; border:1px solid #303744; border-radius:7px; color:var(--cyan); background:#171c25; font:10px var(--mono); }
+    .signal-copy strong { display:block; color:#dce1ea; font-size:10px; font-weight:600; }
+    .signal-copy small { display:block; margin-top:3px; color:#7f8796; font-size:9px; }
+    .signal-result { padding:4px 6px; color:#8e97a7; border:1px solid #303744; border-radius:4px; font:8px var(--mono); white-space:nowrap; }
+    .signal-result.possible { color:var(--amber); border-color:rgba(255,189,105,.27); background:rgba(255,189,105,.04); }
+    .signal-result.unavailable { color:var(--red); border-color:rgba(255,113,133,.25); background:rgba(255,113,133,.04); }
+    .signal-note { margin:12px 0 0; color:#818999; font-size:9px; line-height:1.55; }
+    .disclaimer { margin:14px 0 0; padding-top:12px; color:#818999; border-top:1px solid rgba(255,255,255,.06); font-size:10px; line-height:1.55; }
+    .disclaimer b { color:#c0c6d1; font-weight:600; }
+    .zoom-wrap { position:relative; height:140px; border:1px solid #2a303b; border-radius:7px; background:#090b0f; overflow:hidden; }
+    #zoom { display:block; width:100%; height:100%; object-fit:contain; }
+    .zoom-placeholder { position:absolute; inset:0; display:grid; place-items:center; color:#666e7d; font:10px var(--mono); pointer-events:none; }
+    .zoom-caption { display:flex; justify-content:space-between; margin-top:8px; color:#818999; font:9px var(--mono); }
+    .events-list { display:grid; gap:0; }
+    .event-row { display:grid; grid-template-columns:45px 1fr auto; gap:9px; align-items:center; padding:10px 0; border-top:1px solid rgba(255,255,255,.055); cursor:pointer; }
+    .event-row:first-child { border-top:0; }
+    .event-time { color:var(--cyan); font:10px var(--mono); }
+    .event-name { color:#dbe0e9; font-size:10px; line-height:1.35; }
+    .event-detail { display:block; margin-top:3px; color:#7f8796; font-size:9px; }
+    .confidence { padding:4px 6px; color:var(--amber); border:1px solid rgba(255,189,105,.23); border-radius:4px; font:9px var(--mono); }
+    .empty-events { padding:14px 0 4px; color:#798191; font-size:10px; line-height:1.5; }
+    .scan-progress { display:none; height:2px; background:#272d38; }
+    .scan-progress.visible { display:block; }
+    .scan-progress i { display:block; width:0; height:100%; background:var(--cyan); transition:width .12s linear; }
+    .notice { position:fixed; right:22px; bottom:20px; max-width:350px; padding:11px 14px; color:#e7ebf2; border:1px solid #394150; border-radius:8px; background:#181d26; box-shadow:0 12px 35px rgba(0,0,0,.4); font-size:11px; opacity:0; transform:translateY(8px); pointer-events:none; transition:.2s; z-index:5; }
+    .notice.show { opacity:1; transform:none; }
+    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    @media (max-width:1000px) {
+      .shell { padding:0 20px 34px; }
+      .dashboard { grid-template-columns:minmax(0,1fr) 285px; gap:12px; }
+      .main-column, .side-column { gap:12px; }
+    }
+    @media (max-width:760px) {
+      .shell { padding:0 14px 28px; }
+      header { height:62px; }
+      .header-right .kbd { display:none; }
+      .intro { padding:22px 0 17px; }
+      .session { display:none; }
+      .dashboard { grid-template-columns:1fr; }
+      .side-column { grid-template-columns:1fr 1fr; align-items:start; }
+      .side-column .side-card:last-child { grid-column:1/-1; }
+      .viewer { min-height:220px; aspect-ratio:16/9; }
+    }
+    @media (max-width:480px) {
+      .side-column { grid-template-columns:1fr; }
+      .side-column .side-card:last-child { grid-column:auto; }
+      .viewer { min-height:190px; }
+      .foot-right { gap:8px; }
+      .head-actions .tag { display:none; }
+      .intro p { max-width:275px; line-height:1.5; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">F</div>
+        <div>framecheck<small>gameplay intelligence</small></div>
+      </div>
+      <div class="header-right">
+        <span class="privacy"><i></i> Private local analysis</span>
+        <span class="kbd">NO UPLOADS</span>
+      </div>
+    </header>
+
+    <section class="intro">
+      <div>
+        <div class="eyebrow">FiveM · clip review</div>
+        <h1>Read the frame. Review the moment.</h1>
+        <p>Full-length frame pass, synchronized evidence markers, and locally processed visual cues.</p>
+      </div>
+      <div class="session">WORKSPACE / LOCAL<br><span id="session-id">SESSION FC—0000</span></div>
+    </section>
+
+    <main class="dashboard">
+      <section class="main-column" aria-label="Clip viewer and timeline">
+        <article class="card">
+          <div class="card-head">
+            <div class="card-title">Clip viewer <span class="tag" id="file-tag">NO CLIP LOADED</span></div>
+            <div class="head-actions">
+              <button class="small-button" id="scan-button" disabled>▶ &nbsp; Run full scan</button>
+              <button class="icon-button" id="reset-button" disabled title="Clear clip">Clear</button>
+            </div>
+          </div>
+          <div class="scan-progress" id="progress"><i id="progress-fill"></i></div>
+          <div class="viewer" id="viewer">
+            <video id="video" playsinline preload="metadata"></video>
+            <div class="empty-state" id="drop-area">
+              <div class="upload-symbol">↥</div>
+              <strong>Drop a gameplay clip to begin</strong>
+              <span>MP4, WebM or MOV · processed on this device only</span>
+              <div class="drop-zone">
+                <button class="primary" id="choose-button">Choose video</button>
+                <span class="tag">MAX 500 MB</span>
+              </div>
+            </div>
+            <div class="scan-overlay" id="overlay" aria-hidden="true">
+              <div class="scan-label" id="scan-label">FRAME ANALYSIS · READY</div>
+              <i class="scan-corner tl"></i><i class="scan-corner tr"></i>
+              <i class="scan-corner bl"></i><i class="scan-corner br"></i>
+            </div>
+            <input id="file-input" class="sr-only" type="file" accept="video/*">
+          </div>
+          <div class="viewer-foot">
+            <div class="foot-left">
+              <span class="status-inline"><i class="live-dot"></i><span id="viewer-status">AWAITING CLIP</span></span>
+              <span id="resolution">— × —</span>
+            </div>
+            <div class="foot-right"><span id="codec">BROWSER-BASED</span><span id="frame-clock">00:00:00</span></div>
+          </div>
+          <div class="transport">
+            <div class="seek-row">
+              <span id="current-time">00:00</span>
+              <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek through clip" disabled>
+              <span id="duration">00:00</span>
+            </div>
+            <div class="transport-controls">
+              <div class="play-controls">
+                <button class="icon-button play-btn" id="play-button" disabled aria-label="Play or pause">▶</button>
+                <span class="tag" id="play-state">PAUSED</span>
+                <select class="speed-select" id="speed" aria-label="Playback speed">
+                  <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+                </select>
+              </div>
+              <div class="play-controls">
+                <button class="icon-button" id="back-button" disabled title="Back 5 seconds">−5s</button>
+                <button class="icon-button" id="forward-button" disabled title="Forward 5 seconds">+5s</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card timeline-card">
+          <div class="timeline-top">
+            <strong>Evidence timeline</strong>
+            <span id="event-count">NO SCAN DATA</span>
+          </div>
+          <div class="timeline" id="timeline" aria-label="Clip evidence timeline">
+            <div class="timeline-empty" id="timeline-empty">Analyze a clip to map moments for review</div>
+          </div>
+          <div class="time-labels"><span>00:00</span><span id="timeline-mid">00:00</span><span id="timeline-end">00:00</span></div>
+        </article>
+      </section>
+
+      <aside class="side-column" aria-label="Analysis results">
+        <article class="card side-card">
+          <div class="side-heading"><strong>Review summary</strong><span id="summary-state">NOT ANALYZED</span></div>
+          <div class="score-panel">
+            <div class="score-ring" id="score-ring" aria-label="Visual review index, not a probability"><span class="score-value" id="score">—</span><span class="score-label">INDEX</span></div>
+            <div class="score-copy"><strong id="summary-title">Awaiting a clip</strong><span id="summary-copy">Add a video, then run a local visual scan.</span></div>
+          </div>
+          <div class="meter-list">
+            <div><div class="meter-head"><span>Rapid visual change</span><span id="rapid-value">—</span></div><div class="meter"><i id="rapid-meter"></i></div></div>
+            <div><div class="meter-head"><span>Center-region activity</span><span id="center-value">—</span></div>            <div class="meter"><i id="center-meter"></i></div></div>
+            <div><div class="meter-head"><span>Repeated center bursts</span><span id="trigger-value">—</span></div><div class="meter"><i id="trigger-meter"></i></div></div>
+            <div><div class="meter-head"><span>Steady visual patterns</span><span id="steady-value">—</span></div><div class="meter"><i id="steady-meter"></i></div></div>
+          </div>
+          <p class="disclaimer"><b>Review cues, not cheat detections.</b> The scan cannot see targets, infer button presses, or establish aimbot, silent aim, tracking, or triggerbot use. Recoil, shots, impacts, HUD effects, camera turns, edits, and compression can look similar. Keep this tab open during the full-length pass.</p>
+        </article>
+
+        <article class="card side-card">
+          <div class="side-heading"><strong>Behavior cues</strong><span id="cue-scan-state">LOCAL HEURISTICS</span></div>
+          <div class="signal-list">
+            <div class="signal-row">
+              <span class="signal-icon">A</span>
+              <span class="signal-copy"><strong>Aimbot / flick-like</strong><small>Sudden center-led visual snap</small></span>
+              <span class="signal-result" id="aimbot-state">NOT SCANNED</span>
+            </div>
+            <div class="signal-row">
+              <span class="signal-icon">T</span>
+              <span class="signal-copy"><strong>Tracking-like motion</strong><small>Sustained center-region activity</small></span>
+              <span class="signal-result" id="tracking-state">NOT SCANNED</span>
+            </div>
+            <div class="signal-row">
+              <span class="signal-icon">⌁</span>
+              <span class="signal-copy"><strong>Triggerbot-like timing</strong><small>Repeated short center bursts</small></span>
+              <span class="signal-result" id="triggerbot-state">NOT SCANNED</span>
+            </div>
+            <div class="signal-row">
+              <span class="signal-icon">S</span>
+              <span class="signal-copy"><strong>Silent aim</strong><small>Needs aim / server telemetry</small></span>
+              <span class="signal-result unavailable" id="silentaim-state">NOT VISIBLE</span>
+            </div>
+          </div>
+          <p class="signal-note">A cue is a visual pattern to inspect, not proof of a cheat. Silent aim cannot be confirmed from pixels alone.</p>
+        </article>
+
+        <article class="card side-card">
+          <div class="side-heading"><strong>Frame loupe</strong><span>2.5× CENTER CROP</span></div>
+          <div class="zoom-wrap">
+            <canvas id="zoom" width="640" height="280"></canvas>
+            <div class="zoom-placeholder" id="zoom-placeholder">LOAD A CLIP TO INSPECT FRAMES</div>
+          </div>
+          <div class="zoom-caption"><span>LIVE CENTER CROP</span><span id="loupe-time">00:00.00</span></div>
+        </article>
+
+        <article class="card side-card">
+          <div class="side-heading"><strong>Moments to review</strong><span id="moment-state">0 MARKERS</span></div>
+          <div class="events-list" id="events">
+            <div class="empty-events">No moments yet. Run the scan to surface unusual visual transitions worth a closer look.</div>
+          </div>
+        </article>
+      </aside>
+    </main>
+  </div>
+  <div class="notice" id="notice" role="status"></div>
+  <script>
+    (function () {
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const video = $("video");
+      const viewer = $("viewer");
+      const fileInput = $("file-input");
+      const seek = $("seek");
+      const progressFill = $("progress-fill");
+      const overlay = $("overlay");
+      const zoom = $("zoom");
+      const zoomCtx = zoom.getContext("2d", { willReadFrequently: true });
+      const sampleCanvas = document.createElement("canvas");
+      sampleCanvas.width = 96;
+      sampleCanvas.height = 54;
+      const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+      let objectUrl = null;
+      let scanBusy = false;
+      let cancelRequested = false;
+      let userSeeking = false;
+      let results = [];
+      let noticeTimer = 0;
+      let lastZoomDraw = 0;
+      let fileName = "";
+
+      function formatTime(seconds, fractions) {
+        if (!Number.isFinite(seconds)) return fractions ? "00:00.00" : "00:00";
+        const whole = Math.max(0, Math.floor(seconds));
+        const mins = Math.floor(whole / 60);
+        const secs = whole % 60;
+        const base = String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+        return fractions ? base + "." + String(Math.floor((seconds % 1) * 100)).padStart(2, "0") : base;
+      }
+
+      function showNotice(message) {
+        const notice = $("notice");
+        notice.textContent = message;
+        notice.classList.add("show");
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(() => notice.classList.remove("show"), 3300);
+      }
+
+      function setEnabled(enabled) {
+        ["scan-button", "reset-button", "play-button", "back-button", "forward-button"].forEach((id) => { $(id).disabled = !enabled; });
+        seek.disabled = !enabled;
+      }
+
+      function updateTime() {
+        const time = video.currentTime || 0;
+        $("current-time").textContent = formatTime(time);
+        $("frame-clock").textContent = formatTime(time, true);
+        $("loupe-time").textContent = formatTime(time, true);
+        $("play-state").textContent = video.paused ? "PAUSED" : "PLAYING";
+        if (!userSeeking && Number.isFinite(video.duration) && video.duration > 0) {
+          seek.value = String(Math.round((time / video.duration) * 1000));
+          $("timeline").style.setProperty("--playhead", ((time / video.duration) * 100) + "%");
+        }
+      }
+
+      function drawLoupe() {
+        if (video.readyState < 2 || !video.videoWidth) return;
+        try {
+          const cropW = Math.max(1, Math.floor(video.videoWidth * 0.34));
+          const cropH = Math.max(1, Math.floor(video.videoHeight * 0.34));
+          const sx = Math.floor((video.videoWidth - cropW) / 2);
+          const sy = Math.floor((video.videoHeight - cropH) / 2);
+          zoomCtx.clearRect(0, 0, zoom.width, zoom.height);
+          zoomCtx.imageSmoothingEnabled = false;
+          zoomCtx.drawImage(video, sx, sy, cropW, cropH, 0, 0, zoom.width, zoom.height);
+          zoomCtx.imageSmoothingEnabled = true;
+          zoomCtx.strokeStyle = "rgba(102,217,232,.85)";
+          zoomCtx.lineWidth = 1;
+          zoomCtx.beginPath();
+          zoomCtx.moveTo(zoom.width / 2, zoom.height * .44);
+          zoomCtx.lineTo(zoom.width / 2, zoom.height * .56);
+          zoomCtx.moveTo(zoom.width * .47, zoom.height / 2);
+          zoomCtx.lineTo(zoom.width * .53, zoom.height / 2);
+          zoomCtx.stroke();
+          $("zoom-placeholder").style.display = "none";
+        } catch (error) {
+          // A frame can be temporarily unavailable while the decoder seeks.
+        }
+      }
+
+      function animationLoop(now) {
+        if (now - lastZoomDraw > 100) {
+          drawLoupe();
+          lastZoomDraw = now;
+        }
+        requestAnimationFrame(animationLoop);
+      }
+      requestAnimationFrame(animationLoop);
+
+      function resetAnalysis() {
+        results = [];
+        $("events").innerHTML = '<div class="empty-events">No moments yet. Run the scan to surface unusual visual transitions worth a closer look.</div>';
+        $("event-count").textContent = "NO SCAN DATA";
+        $("moment-state").textContent = "0 MARKERS";
+        $("timeline").querySelectorAll(".event-marker").forEach((marker) => marker.remove());
+        $("timeline-empty").style.display = "grid";
+        $("summary-state").textContent = "NOT ANALYZED";
+        $("score").textContent = "—";
+        $("score-ring").style.setProperty("--score", "0deg");
+        $("summary-title").textContent = "Ready for review";
+        $("summary-copy").textContent = "Run a local scan to find moments worth inspecting.";
+        $("cue-scan-state").textContent = "LOCAL HEURISTICS";
+        [["aimbot-state", "NOT SCANNED"], ["tracking-state", "NOT SCANNED"], ["triggerbot-state", "NOT SCANNED"]].forEach(([id, label]) => {
+          $(id).textContent = label;
+          $(id).classList.remove("possible");
+        });
+        $("silentaim-state").textContent = "NOT VISIBLE";
+        ["rapid", "center", "trigger", "steady"].forEach((key) => {
+          $(key + "-value").textContent = "—";
+          $(key + "-meter").style.width = "0%";
+        });
+        overlay.classList.remove("active");
+        $("scan-label").textContent = "FRAME ANALYSIS · READY";
+      }
+
+      function loadFile(file) {
+        if (!file) return;
+        if (scanBusy) {
+          showNotice("Stop the current scan before loading another clip.");
+          return;
+        }
+        if (!file.type.startsWith("video/")) {
+          showNotice("Choose a supported video file to continue.");
+          return;
+        }
+        if (file.size > 500 * 1024 * 1024) {
+          showNotice("This file is over the 500 MB browser limit.");
+          return;
+        }
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        fileName = file.name;
+        objectUrl = URL.createObjectURL(file);
+        video.src = objectUrl;
+        video.load();
+        viewer.classList.add("has-video");
+        $("file-tag").textContent = file.name.length > 23 ? file.name.slice(0, 20) + "…" : file.name;
+        $("session-id").textContent = "SESSION FC—" + Math.random().toString(36).slice(2, 6).toUpperCase();
+        $("viewer-status").textContent = "CLIP LOADED";
+        $("codec").textContent = (file.type.split("/")[1] || "VIDEO").toUpperCase() + " · LOCAL";
+        $("zoom-placeholder").style.display = "grid";
+        setEnabled(true);
+        resetAnalysis();
+      }
+
+      fileInput.addEventListener("change", () => loadFile(fileInput.files && fileInput.files[0]));
+      $("choose-button").addEventListener("click", () => fileInput.click());
+      ["dragenter", "dragover"].forEach((type) => viewer.addEventListener(type, (event) => {
+        event.preventDefault();
+        viewer.style.outline = "1px solid var(--lime)";
+      }));
+      ["dragleave", "drop"].forEach((type) => viewer.addEventListener(type, (event) => {
+        event.preventDefault();
+        viewer.style.outline = "";
+      }));
+      viewer.addEventListener("drop", (event) => {
+        const file = event.dataTransfer && event.dataTransfer.files[0];
+        if (file) loadFile(file);
+      });
+
+      video.addEventListener("loadedmetadata", () => {
+        $("resolution").textContent = video.videoWidth + " × " + video.videoHeight;
+        $("duration").textContent = formatTime(video.duration);
+        $("timeline-mid").textContent = formatTime(video.duration / 2);
+        $("timeline-end").textContent = formatTime(video.duration);
+        $("viewer-status").textContent = "READY TO REVIEW";
+        updateTime();
+      });
+      video.addEventListener("error", () => showNotice("This video could not be decoded by your browser. Try MP4 (H.264) or WebM."));
+      video.addEventListener("timeupdate", updateTime);
+      video.addEventListener("play", updateTime);
+      video.addEventListener("pause", updateTime);
+      $("play-button").addEventListener("click", () => video.paused ? video.play().catch(() => showNotice("Playback could not start.")) : video.pause());
+      $("speed").addEventListener("change", () => { video.playbackRate = Number($("speed").value); });
+      $("back-button").addEventListener("click", () => { video.currentTime = Math.max(0, video.currentTime - 5); });
+      $("forward-button").addEventListener("click", () => { video.currentTime = Math.min(video.duration || 0, video.currentTime + 5); });
+      seek.addEventListener("input", () => {
+        userSeeking = true;
+        if (video.duration) {
+          video.currentTime = (Number(seek.value) / 1000) * video.duration;
+          $("timeline").style.setProperty("--playhead", (Number(seek.value) / 10) + "%");
+        }
+      });
+      seek.addEventListener("change", () => { userSeeking = false; updateTime(); });
+
+      function readCurrentFrame() {
+        sampleCtx.drawImage(video, 0, 0, sampleCanvas.width, sampleCanvas.height);
+        const rgba = sampleCtx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
+        const gray = new Uint8Array(sampleCanvas.width * sampleCanvas.height);
+        for (let i = 0, p = 0; i < rgba.length; i += 4, p++) {
+          gray[p] = (rgba[i] * 0.299 + rgba[i + 1] * 0.587 + rgba[i + 2] * 0.114) | 0;
+        }
+        return gray;
+      }
+
+      function compareFrames(previous, current) {
+        let all = 0, center = 0, upper = 0, edge = 0;
+        const w = sampleCanvas.width, h = sampleCanvas.height;
+        for (let y = 0, i = 0; y < h; y++) {
+          for (let x = 0; x < w; x++, i++) {
+            const diff = Math.abs(current[i] - previous[i]);
+            all += diff;
+            if (x >= w * .36 && x <= w * .64 && y >= h * .30 && y <= h * .70) center += diff;
+            if (y < h * .27) upper += diff;
+            if (x < w * .15 || x > w * .85 || y < h * .12 || y > h * .88) edge += diff;
+          }
+        }
+        const total = w * h;
+        return {
+          change: all / total / 255,
+          center: center / (w * .28 * h * .4) / 255,
+          upper: upper / (w * h * .27) / 255,
+          edge: edge / (total * .38) / 255
+        };
+      }
+
+      function classifySamples(samples, duration, frameCount) {
+        const changes = samples.map((sample) => sample.change).filter(Number.isFinite).sort((a, b) => a - b);
+        const median = changes.length ? changes[Math.floor(changes.length / 2)] : 0;
+        const deviations = changes.map((value) => Math.abs(value - median)).sort((a, b) => a - b);
+        const mad = deviations.length ? deviations[Math.floor(deviations.length / 2)] : 0;
+        const threshold = Math.max(.075, median + Math.max(.055, mad * 3.2));
+        const candidates = samples.filter((sample) => sample.change >= threshold && sample.change > .11);
+        const selected = [];
+        candidates.sort((a, b) => b.change - a.change).forEach((candidate) => {
+          if (!selected.some((item) => Math.abs(item.time - candidate.time) < .7)) selected.push(candidate);
+        });
+        const events = selected.slice(0, 18).map((sample) => {
+          const ratio = sample.change ? sample.center / sample.change : 0;
+          let name = "Unusually rapid frame change";
+          let detail = "Inspect for camera movement, scene cuts, or fast visual transitions.";
+          if (ratio > 1.16) {
+            name = "Center-weighted visual change";
+            detail = "Change is concentrated near screen center; could be aim motion, an impact, or HUD activity.";
+          } else if (sample.edge > sample.change * .83) {
+            name = "Broad scene / camera motion";
+            detail = "Change spans frame edges; likely turn, camera movement, or a scene transition.";
+          }
+          const confidence = sample.change > threshold * 1.8 ? "HIGH CHANGE" : "REVIEW";
+          return { time: sample.time, change: sample.change, center: ratio, name, detail, confidence };
+        });
+        const addBehaviorCue = (cue) => {
+          const existing = events.find((event) => Math.abs(event.time - cue.time) < .35);
+          if (existing) {
+            existing.name = cue.name;
+            existing.detail = cue.detail;
+            existing.confidence = cue.confidence;
+          } else {
+            events.push(cue);
+          }
+        };
+        const flickSamples = samples.filter((sample, index) => {
+          if (index === 0 || index === samples.length - 1) return false;
+          const ratio = sample.center / Math.max(sample.change, .001);
+          return sample.change > .11 && sample.change >= threshold && ratio > 1.16 &&
+            sample.change > samples[index - 1].change * 1.7 && sample.change > samples[index + 1].change * 1.7;
+        });
+        flickSamples.forEach((sample) => addBehaviorCue({
+          time: sample.time,
+          change: sample.change,
+          center: sample.center / Math.max(sample.change, .001),
+          name: "Aimbot / flick-like visual snap",
+          detail: "Abrupt center-led change with a quick visual settle; a camera flick or impact can look similar.",
+          confidence: "LOW CONFIDENCE"
+        }));
+        const trackingSamples = samples.filter((sample) => {
+          const ratio = sample.center / Math.max(sample.change, .001);
+          return sample.change > .025 && sample.change < Math.max(threshold * 1.5, .28) && ratio > 1.05;
+        });
+        const trackingGroups = [];
+        let group = [];
+        trackingSamples.forEach((sample) => {
+          if (group.length && (sample.time - group[group.length - 1].time > .16 ||
+              sample.time - group[0].time > 2.5)) {
+            if (group.length >= 4 && group[group.length - 1].time - group[0].time >= .3) trackingGroups.push(group);
+            group = [];
+          }
+          group.push(sample);
+        });
+        if (group.length >= 4 && group[group.length - 1].time - group[0].time >= .3) trackingGroups.push(group);
+        trackingGroups.forEach((samplesInGroup) => addBehaviorCue({
+          time: samplesInGroup[Math.floor(samplesInGroup.length / 2)].time,
+          change: Math.max(...samplesInGroup.map((sample) => sample.change)),
+          center: 1.1,
+          name: "Tracking-like sustained motion",
+          detail: "Center-region activity persists across adjacent frames; ordinary camera movement can produce this too.",
+          confidence: "LOW CONFIDENCE"
+        }));
+        const centerBursts = samples.filter((sample) =>
+          sample.change >= threshold && sample.change > .065 && sample.center / Math.max(sample.change, .001) > 1.2
+        );
+        const cadenceGroups = [];
+        group = [];
+        const hasRegularCadence = (bursts) => {
+          const gaps = bursts.slice(1).map((burst, index) => burst.time - bursts[index].time);
+          const mean = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+          const variance = gaps.reduce((sum, gap) => sum + Math.pow(gap - mean, 2), 0) / gaps.length;
+          return mean >= .12 && mean <= .65 && Math.sqrt(variance) / mean <= .45;
+        };
+        centerBursts.forEach((burst) => {
+          if (group.length && burst.time - group[group.length - 1].time > .45) {
+            if (group.length >= 3 && group[group.length - 1].time - group[0].time <= 1.5 && hasRegularCadence(group)) cadenceGroups.push(group);
+            group = [];
+          }
+          group.push(burst);
+        });
+        if (group.length >= 3 && group[group.length - 1].time - group[0].time <= 1.5 && hasRegularCadence(group)) cadenceGroups.push(group);
+        cadenceGroups.forEach((bursts) => {
+          const time = bursts[Math.floor(bursts.length / 2)].time;
+          if (!events.some((event) => Math.abs(event.time - time) < .25)) {
+            events.push({
+              time,
+              change: Math.max(...bursts.map((burst) => burst.change)),
+              center: Math.max(...bursts.map((burst) => burst.center / Math.max(burst.change, .001))),
+              name: "Trigger-style repeated visual bursts",
+              detail: "A short repeated cadence may coincide with shots, recoil, impacts, or HUD changes; video cannot verify trigger input.",
+              confidence: "LOW CONFIDENCE"
+            });
+          }
+        });
+        events.sort((a, b) => a.time - b.time);
+        events.splice(40);
+        const avgChange = samples.reduce((sum, item) => sum + item.change, 0) / Math.max(1, samples.length);
+        const centerRatio = samples.reduce((sum, item) => sum + item.center / Math.max(item.change, .001), 0) / Math.max(1, samples.length);
+        const rapid = Math.min(100, Math.round((candidates.length / Math.max(1, samples.length)) * 300 + Math.min(25, avgChange * 55)));
+        const centerScore = Math.min(100, Math.round(Math.max(0, centerRatio - .8) * 85 + (events.filter((item) => item.center > 1.16).length * 8)));
+        const triggerScore = Math.min(100, cadenceGroups.length * 28 + Math.min(16, centerBursts.length * 4));
+        const trackingScore = Math.min(100, trackingGroups.length * 30 + Math.min(10, trackingSamples.length));
+        const flickScore = Math.min(100, flickSamples.length * 30);
+        const steady = Math.max(0, 100 - Math.min(100, Math.round(mad * 620 + (candidates.length / Math.max(1, samples.length)) * 120)));
+        const reviewScore = Math.min(99, Math.round(rapid * .3 + centerScore * .2 + triggerScore * .15 + trackingScore * .1 + flickScore * .1 + (events.length ? 15 : 0)));
+        return {
+          events, rapid, centerScore, triggerScore, steady, reviewScore, duration, count: frameCount,
+          flickCount: flickSamples.length, trackingCount: trackingGroups.length, triggerCount: cadenceGroups.length
+        };
+      }
+
+      function renderResults(report) {
+        $("summary-state").textContent = "SCAN COMPLETE";
+        $("cue-scan-state").textContent = "PASS COMPLETE";
+        [
+          ["aimbot-state", report.flickCount],
+          ["tracking-state", report.trackingCount],
+          ["triggerbot-state", report.triggerCount]
+        ].forEach(([id, count]) => {
+          $(id).textContent = count ? count + " VISUAL CUE" + (count === 1 ? "" : "S") : "NO VISUAL CUE";
+          $(id).classList.toggle("possible", count > 0);
+        });
+        $("silentaim-state").textContent = "NOT VISIBLE";
+        $("event-count").textContent = report.count.toLocaleString() + " FRAMES · " + report.events.length + " CUES";
+        $("moment-state").textContent = report.events.length + " MARKER" + (report.events.length === 1 ? "" : "S");
+        $("score").textContent = String(report.reviewScore);
+        $("score-ring").style.setProperty("--score", (report.reviewScore * 3.6) + "deg");
+        $("summary-title").textContent = report.events.length ? "Review moments surfaced" : "No standout changes";
+        $("summary-copy").textContent = report.events.length
+          ? report.events.length + " visual transition" + (report.events.length === 1 ? "" : "s") + " worth a human look."
+          : "No large visual transitions crossed the scan threshold.";
+        [["rapid", report.rapid], ["center", report.centerScore], ["trigger", report.triggerScore], ["steady", report.steady]].forEach(([key, value]) => {
+          $(key + "-value").textContent = value + "/100";
+          $(key + "-meter").style.width = value + "%";
+          $(key + "-meter").className = key === "steady" ? "" : "warn";
+        });
+        $("timeline-empty").style.display = report.events.length ? "none" : "grid";
+        $("timeline-empty").textContent = "No unusually large changes crossed the review threshold";
+        $("timeline").querySelectorAll(".event-marker").forEach((marker) => marker.remove());
+        report.events.forEach((event) => {
+          const marker = document.createElement("button");
+          marker.className = "event-marker" + (event.confidence === "HIGH CHANGE" ? " high" : "");
+          marker.style.left = (event.time / report.duration * 100) + "%";
+          marker.title = formatTime(event.time) + " · " + event.name;
+          marker.setAttribute("aria-label", "Jump to " + formatTime(event.time) + ", " + event.name);
+          marker.addEventListener("click", (e) => { e.stopPropagation(); video.currentTime = event.time; });
+          $("timeline").appendChild(marker);
+        });
+        const list = $("events");
+        if (!report.events.length) {
+          list.innerHTML = '<div class="empty-events">No moments crossed the visual-change threshold. This does not rule out aim assistance; the scan cannot identify targets or intent.</div>';
+          return;
+        }
+        list.replaceChildren();
+        report.events.slice(0, 7).forEach((event) => {
+          const row = document.createElement("div");
+          row.className = "event-row";
+          row.tabIndex = 0;
+          row.setAttribute("role", "button");
+          row.setAttribute("aria-label", "Jump to " + formatTime(event.time) + ", " + event.name);
+          const time = document.createElement("span");
+          time.className = "event-time";
+          time.textContent = formatTime(event.time);
+          const copy = document.createElement("span");
+          copy.className = "event-name";
+          copy.append(document.createTextNode(event.name));
+          const detail = document.createElement("span");
+          detail.className = "event-detail";
+          detail.textContent = event.detail;
+          copy.appendChild(detail);
+          const badge = document.createElement("span");
+          badge.className = "confidence";
+          badge.textContent = event.confidence;
+          row.append(time, copy, badge);
+          row.addEventListener("click", () => { video.currentTime = event.time; });
+          row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") video.currentTime = event.time; });
+          list.appendChild(row);
+        });
+      }
+
+      async function analyze() {
+        if (scanBusy || !video.duration || !Number.isFinite(video.duration)) return;
+        scanBusy = true;
+        cancelRequested = false;
+        const startTime = video.currentTime;
+        const samples = [];
+        let previous = null;
+        let currentBucket = -1;
+        let bucketPeak = null;
+        let frameCount = 0;
+        const wasMuted = video.muted;
+        const playbackRate = video.playbackRate;
+        const wasPlaying = !video.paused;
+        resetAnalysis();
+        $("progress").classList.add("visible");
+        $("scan-button").disabled = false;
+        $("scan-button").textContent = "■  Stop scan";
+        $("reset-button").disabled = true;
+        $("viewer-status").textContent = "FULL-LENGTH FRAME PASS";
+        $("cue-scan-state").textContent = "SCANNING";
+        overlay.classList.add("active");
+        $("scan-label").textContent = "FULL CLIP · 0%";
+        ["play-button", "back-button", "forward-button"].forEach((id) => { $(id).disabled = true; });
+        seek.disabled = true;
+        video.pause();
+        video.muted = true;
+        video.playbackRate = 1;
+        video.currentTime = 0;
+        let lastUiUpdate = 0;
+        try {
+          await new Promise((resolve, reject) => {
+            let callbackId = null;
+            let fallbackFrame = 0;
+            let lastFallbackTime = -1;
+            let finished = false;
+            const finish = (error) => {
+              if (finished) return;
+              finished = true;
+              video.removeEventListener("ended", onEnded);
+              video.removeEventListener("pause", onPause);
+              if (callbackId !== null && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(callbackId);
+              if (fallbackFrame) cancelAnimationFrame(fallbackFrame);
+              error ? reject(error) : resolve();
+            };
+            const onEnded = () => finish();
+            const onPause = () => { if (cancelRequested) finish(); };
+            const scheduleNext = () => {
+              if (video.requestVideoFrameCallback) {
+                callbackId = video.requestVideoFrameCallback((_, metadata) => processFrame(metadata.mediaTime));
+              } else {
+                fallbackFrame = requestAnimationFrame(() => {
+                  const time = video.currentTime;
+                  if (time > lastFallbackTime + .0005) {
+                    lastFallbackTime = time;
+                    processFrame(time);
+                  } else {
+                    scheduleNext();
+                  }
+                });
+              }
+            };
+            const processFrame = (mediaTime) => {
+              if (cancelRequested) {
+                finish();
+                return;
+              }
+              try {
+                const current = readCurrentFrame();
+                frameCount++;
+                if (previous) {
+                  const time = Number.isFinite(mediaTime) ? mediaTime : video.currentTime;
+                  const comparison = compareFrames(previous, current);
+                  const bucketIndex = Math.floor(time * 10);
+                  if (bucketIndex !== currentBucket) {
+                    if (bucketPeak) samples.push(bucketPeak);
+                    currentBucket = bucketIndex;
+                    bucketPeak = null;
+                  }
+                  if (!bucketPeak || comparison.change > bucketPeak.change) {
+                    bucketPeak = { time, ...comparison };
+                  }
+                }
+                previous = current;
+                const now = performance.now();
+                if (now - lastUiUpdate > 100) {
+                  lastUiUpdate = now;
+                  const percent = Math.min(100, Math.round((video.currentTime / video.duration) * 100));
+                  progressFill.style.width = percent + "%";
+                  overlay.style.setProperty("--scan-y", (10 + percent * .8) + "%");
+                  $("scan-label").textContent = "FULL CLIP · " + percent + "% · " + frameCount.toLocaleString() + " FRAMES";
+                }
+                scheduleNext();
+              } catch (error) {
+                finish(error);
+              }
+            };
+            video.addEventListener("ended", onEnded);
+            video.addEventListener("pause", onPause);
+            scheduleNext();
+            video.play().catch(finish);
+          });
+          if (frameCount < 2) throw new Error("The browser did not provide enough decoded frames.");
+          if (bucketPeak) samples.push(bucketPeak);
+          if (cancelRequested) {
+            $("viewer-status").textContent = "SCAN STOPPED";
+            $("scan-label").textContent = "SCAN STOPPED · RE-RUN FOR FULL RESULTS";
+            showNotice("Scan stopped. Partial results were not scored.");
+            return;
+          }
+          const report = classifySamples(samples, video.duration, frameCount);
+          results = report.events;
+          renderResults(report);
+          $("viewer-status").textContent = "SCAN COMPLETE";
+          $("scan-label").textContent = "FULL PASS COMPLETE · REVIEW VISUAL CUES";
+          showNotice("Full clip pass complete. Review cues are not cheat detections.");
+        } catch (error) {
+          $("viewer-status").textContent = "SCAN INTERRUPTED";
+          $("scan-label").textContent = "SCAN INTERRUPTED · TRY AGAIN";
+          const detail = error instanceof Error ? error.message : String(error);
+          showNotice("Frame pass failed: " + detail);
+        } finally {
+          video.pause();
+          video.currentTime = Math.min(startTime, Math.max(0, video.duration - .05));
+          video.muted = wasMuted;
+          video.playbackRate = playbackRate;
+          if (wasPlaying && !cancelRequested) video.play().catch(() => showNotice("Could not resume clip playback."));
+          $("progress").classList.remove("visible");
+          progressFill.style.width = "0%";
+          $("scan-button").textContent = "↻  Run full scan";
+          $("reset-button").disabled = false;
+          ["play-button", "back-button", "forward-button"].forEach((id) => { $(id).disabled = false; });
+          seek.disabled = false;
+          scanBusy = false;
+        }
+      }
+
+      $("scan-button").addEventListener("click", () => {
+        if (scanBusy) {
+          cancelRequested = true;
+          video.pause();
+          return;
+        }
+        analyze();
+      });
+      $("timeline").addEventListener("click", (event) => {
+        if (event.target.classList.contains("event-marker") || !video.duration) return;
+        const rect = $("timeline").getBoundingClientRect();
+        video.currentTime = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * video.duration;
+      });
+      $("reset-button").addEventListener("click", () => {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+        viewer.classList.remove("has-video");
+        $("file-tag").textContent = "NO CLIP LOADED";
+        $("viewer-status").textContent = "AWAITING CLIP";
+        $("resolution").textContent = "— × —";
+        $("duration").textContent = "00:00";
+        $("codec").textContent = "BROWSER-BASED";
+        $("scan-button").textContent = "▶  Analyze clip";
+        $("zoom-placeholder").style.display = "grid";
+        zoomCtx.clearRect(0, 0, zoom.width, zoom.height);
+        setEnabled(false);
+        resetAnalysis();
+        updateTime();
+      });
+    })();
+  </script>
+</body>
+</html>
